@@ -1,0 +1,67 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+	"watch_tower/bot"
+	"watch_tower/config"
+	"watch_tower/database"
+	"watch_tower/repository"
+
+	"github.com/go-co-op/gocron/v2"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(fmt.Errorf("load config: %w", err))
+	}
+
+	db, err := database.Connect(cfg.MySQLDSN)
+	if err != nil {
+		log.Fatal(fmt.Errorf("connect database: %w", err))
+	}
+	defer database.Close(db)
+
+	if err := database.Migrate(db); err != nil {
+		log.Fatal(fmt.Errorf("migrate database: %w", err))
+	}
+
+	repos := repository.New(db, cfg.QueryTimeout)
+
+	discord, err := bot.New(cfg, repos)
+	if err != nil {
+		log.Fatal(fmt.Errorf("new bot: %w", err))
+	}
+	if err := discord.Open(); err != nil {
+		log.Fatal(fmt.Errorf("open discord: %w", err))
+	}
+	defer discord.Close()
+
+	s, _ := gocron.NewScheduler(gocron.WithLocation(time.UTC))
+	defer s.Shutdown()
+
+	_, err = s.NewJob(
+		gocron.CronJob(cfg.RefreshSchedule, false),
+		gocron.NewTask(discord.Refresh),
+		gocron.WithContext(ctx),
+		gocron.WithStartAt(gocron.WithStartImmediately()),
+	)
+	if err != nil {
+		log.Fatal(fmt.Errorf("invalid REFRESH_SCHEDULE (%q): %w", cfg.RefreshSchedule, err))
+	}
+	s.Start()
+
+	log.Printf("steam watch tower started (refresh: %s) — Ctrl+C to stop", cfg.RefreshSchedule)
+	<-ctx.Done()
+
+	log.Println("shutting down…")
+}

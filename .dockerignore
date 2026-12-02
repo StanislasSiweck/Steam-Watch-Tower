@@ -1,0 +1,9 @@
+# Secrets: configuration is passed at runtime (--env-file .env), never baked into the image.
+.env
+
+.git
+.gitignore
+.idea
+.dockerignore
+Dockerfile
+*.md

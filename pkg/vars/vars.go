@@ -34,6 +34,9 @@ const ConnectAddrPlaceholder = "{addr}"
 
 const DefaultPort = 27015
 
+// TestMySQLDSN is the database of the gorm repository integration tests (created by database/testdata/setup_test_db.sql).
+const TestMySQLDSN = "watch_tower_test:watch_tower_test@tcp(127.0.0.1:3306)/watch_tower_test?charset=utf8mb4&parseTime=True&loc=Local"
+
 const (
 	PrevButtonID     = "wt:prev"       // ◀ button: previous page (offset read from the DB)
 	NextButtonID     = "wt:next"       // ▶ button: next page (offset read from the DB)

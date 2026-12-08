@@ -11,12 +11,15 @@ import (
 	"watch_tower/bot"
 	"watch_tower/config"
 	"watch_tower/database"
+	"watch_tower/pkg/vars"
 	"watch_tower/repository"
 
 	"github.com/go-co-op/gocron/v2"
 )
 
 func main() {
+	log.Printf("steam watch tower %s (commit %s)", vars.Version, vars.Commit)
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

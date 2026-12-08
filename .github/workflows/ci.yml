@@ -1,0 +1,200 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+    tags: ["v*.*.*"]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+# Least privilege by default: jobs ask for more only when they need it.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Superseded PR runs are cancelled; runs of develop, main and tags always complete.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Every action is pinned by commit SHA (tags can be moved, see the trivy-action compromise
+# of March 2026); Dependabot keeps the SHAs and the version comments up to date.
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/checkout@v7 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Check that go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+      - name: Run golangci-lint
+        uses: golangci/golangci-lint-action@v9 # v9.3.0
+        with:
+          version: latest
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: watch_tower_test
+          MYSQL_USER: watch_tower_test
+          MYSQL_PASSWORD: watch_tower_test
+        ports:
+          - 3306:3306
+        # Ping over TCP: during the initialization, the temporary server only listens on the socket.
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Run the tests (race detector)
+        run: go test -v -race -coverprofile=coverage.out ./...
+
+      - name: Coverage summary
+        run: |
+          {
+            echo '### Coverage'
+            echo '```'
+            go tool cover -func=coverage.out | tail -n 1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  govulncheck:
+    name: Govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7 # v7.1.0
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Install and run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  secrets:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history: a secret removed by a later commit is still leaked
+
+      - name: Scan the git history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    name: Docker image
+    needs: [lint, test, govulncheck, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+    env:
+      # Images are pushed for develop and for version tags; PRs, main and manual runs only build them.
+      PUSH: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/v')) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4 # v4.4.1
+
+      - name: Image metadata (tags, labels, annotations)
+        id: meta
+        uses: docker/metadata-action@v6 # v6.2.0
+        env:
+          # Multi-arch image: annotations on the index too, where registries read them.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ghcr.io/${{ github.repository }}
+          # develop -> :develop ; tag v1.2.3 -> :1.2.3, :1.2, :1 and :latest
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+
+      # Scanned before anything is pushed: a vulnerable image is never published.
+      - name: Build the image to scan (linux/amd64)
+        uses: docker/build-push-action@v7 # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: watch_tower:scan
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha
+
+      - name: Scan the image (Trivy)
+        uses: aquasecurity/trivy-action@v0.36.0 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: watch_tower:scan
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Log in to GHCR
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v4 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Built on every run (checks the arm64 build too), pushed only for develop and tags.
+      - name: Build linux/amd64 + linux/arm64
+        uses: docker/build-push-action@v7 # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          sbom: true
+          provenance: mode=max

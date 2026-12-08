@@ -1,0 +1,27 @@
+# golangci-lint v2 configuration: https://golangci-lint.run/docs/configuration/file/
+version: "2"
+
+linters:
+  # standard: errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - gosec # security: injections, weak crypto, unsafe integer conversions...
+    - errorlint # errors compared or wrapped without errors.Is / errors.As / %w
+    - nilerr # nil returned while an error was checked
+    - bodyclose # HTTP response bodies left open
+    - misspell
+  exclusions:
+    presets:
+      - std-error-handling # unchecked errors of Close, Flush, fmt.Print...
+      - common-false-positives
+    rules:
+      # gosec targets the shipped code: test helpers (fake A2S server, packet builders)
+      # only trigger false positives (bytes.Buffer writes, local port conversions).
+      # The other linters, errcheck included, still check the tests.
+      - path: _test\.go
+        linters:
+          - gosec
+
+formatters:
+  enable:
+    - gofmt

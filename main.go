@@ -50,7 +50,9 @@ func main() {
 	defer discord.Close()
 
 	s, _ := gocron.NewScheduler(gocron.WithLocation(time.UTC))
-	defer s.Shutdown()
+	defer func() {
+		_ = s.Shutdown()
+	}()
 
 	_, err = s.NewJob(
 		gocron.CronJob(cfg.RefreshSchedule, false),

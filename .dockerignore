@@ -3,7 +3,10 @@
 
 .git
 .gitignore
+.github
 .idea
 .dockerignore
+.golangci.yml
 Dockerfile
 *.md
+*.exe

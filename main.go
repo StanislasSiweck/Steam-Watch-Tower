@@ -11,12 +11,15 @@ import (
 	"watch_tower/bot"
 	"watch_tower/config"
 	"watch_tower/database"
+	"watch_tower/pkg/vars"
 	"watch_tower/repository"
 
 	"github.com/go-co-op/gocron/v2"
 )
 
 func main() {
+	log.Printf("steam watch tower %s (commit %s)", vars.Version, vars.Commit)
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -47,7 +50,9 @@ func main() {
 	defer discord.Close()
 
 	s, _ := gocron.NewScheduler(gocron.WithLocation(time.UTC))
-	defer s.Shutdown()
+	defer func() {
+		_ = s.Shutdown()
+	}()
 
 	_, err = s.NewJob(
 		gocron.CronJob(cfg.RefreshSchedule, false),

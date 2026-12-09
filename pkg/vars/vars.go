@@ -7,6 +7,12 @@ import (
 	"github.com/bwmarrin/discordgo"
 )
 
+// Version and Commit identify the build.
+var (
+	Version = "dev"
+	Commit  = "unknown"
+)
+
 const (
 	// InteractionTimeout bounds the handling of a command or a click.
 	InteractionTimeout = 15 * time.Second

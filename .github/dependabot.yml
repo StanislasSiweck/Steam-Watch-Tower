@@ -17,8 +17,6 @@ updates:
       go-modules:
         patterns: ["*"]
 
-  # Base images of the Dockerfile. A Go minor bump (e.g. golang:1.27-alpine) must also
-  # update GO_VERSION in .github/workflows/ci.yml and the go line of go.mod.
   - package-ecosystem: docker
     directory: /
     target-branch: develop

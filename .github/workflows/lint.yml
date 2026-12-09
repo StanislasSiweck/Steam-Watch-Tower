@@ -25,6 +25,10 @@ jobs:
       - name: Check that go.mod and go.sum are tidy
         run: go mod tidy -diff
 
+      # The test files import the mocks, which are not committed (.gitignore).
+      - name: Generate the mocks
+        run: go generate ./...
+
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:

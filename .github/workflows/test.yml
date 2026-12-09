@@ -36,6 +36,10 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
+      # The mocks are not committed (.gitignore): mockgen is a go.mod tool (go tool mockgen).
+      - name: Generate the mocks
+        run: go generate ./...
+
       - name: Run the tests (race detector)
         run: go test -v -race -coverprofile=coverage.out ./...
 

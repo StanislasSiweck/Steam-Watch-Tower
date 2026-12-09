@@ -11,12 +11,27 @@ import (
 )
 
 func TestStatusMessageRepository_Get(t *testing.T) {
-	repo := NewStatusMessageRepository(testdb.NewTx(t))
+	t.Run("found", func(t *testing.T) {
+		repo := NewStatusMessageRepository(testdb.NewTx(t))
+		require.NoError(t, repo.Upsert(t.Context(), &model.StatusMessage{GuildID: "g1", ChannelID: "c1", MessageID: "m1", Offset: 10}))
 
-	msg, err := repo.Get(t.Context(), "g1")
+		msg, err := repo.Get(t.Context(), "g1")
 
-	assert.NoError(t, err)
-	assert.Nil(t, msg)
+		require.NoError(t, err)
+		require.NotNil(t, msg)
+		assert.Equal(t, "c1", msg.ChannelID)
+		assert.Equal(t, "m1", msg.MessageID)
+		assert.Equal(t, 10, msg.Offset)
+	})
+
+	t.Run("not found", func(t *testing.T) {
+		repo := NewStatusMessageRepository(testdb.NewTx(t))
+
+		msg, err := repo.Get(t.Context(), "g1")
+
+		assert.NoError(t, err)
+		assert.Nil(t, msg)
+	})
 }
 
 func TestStatusMessageRepository_Upsert(t *testing.T) {
@@ -109,21 +124,27 @@ func TestStatusMessageRepository_Delete(t *testing.T) {
 }
 
 func TestStatusMessageRepository_ListAll(t *testing.T) {
-	repo := NewStatusMessageRepository(testdb.NewTx(t))
+	t.Run("empty", func(t *testing.T) {
+		repo := NewStatusMessageRepository(testdb.NewTx(t))
 
-	all, err := repo.ListAll(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, all)
+		all, err := repo.ListAll(t.Context())
 
-	require.NoError(t, repo.Upsert(t.Context(), &model.StatusMessage{GuildID: "g1", ChannelID: "c1", MessageID: "m1"}))
-	require.NoError(t, repo.Upsert(t.Context(), &model.StatusMessage{GuildID: "g2", ChannelID: "c2", MessageID: "m2"}))
+		require.NoError(t, err)
+		assert.Empty(t, all)
+	})
 
-	all, err = repo.ListAll(t.Context())
-	require.NoError(t, err)
+	t.Run("every guild", func(t *testing.T) {
+		repo := NewStatusMessageRepository(testdb.NewTx(t))
+		require.NoError(t, repo.Upsert(t.Context(), &model.StatusMessage{GuildID: "g1", ChannelID: "c1", MessageID: "m1"}))
+		require.NoError(t, repo.Upsert(t.Context(), &model.StatusMessage{GuildID: "g2", ChannelID: "c2", MessageID: "m2"}))
 
-	guilds := make([]string, 0, len(all))
-	for _, msg := range all {
-		guilds = append(guilds, msg.GuildID)
-	}
-	assert.ElementsMatch(t, []string{"g1", "g2"}, guilds)
+		all, err := repo.ListAll(t.Context())
+		require.NoError(t, err)
+
+		guilds := make([]string, 0, len(all))
+		for _, msg := range all {
+			guilds = append(guilds, msg.GuildID)
+		}
+		assert.ElementsMatch(t, []string{"g1", "g2"}, guilds)
+	})
 }

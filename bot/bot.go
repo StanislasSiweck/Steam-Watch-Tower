@@ -105,9 +105,3 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 		b.handlePageJumpModal(ctx, s, i)
 	}
 }
-
-// guildLock returns the mutex of a guild.
-func (b *Bot) guildLock(guildID string) *sync.Mutex {
-	lock, _ := b.guildLocks.LoadOrStore(guildID, &sync.Mutex{})
-	return lock.(*sync.Mutex)
-}

@@ -41,7 +41,11 @@ jobs:
         run: go generate ./...
 
       - name: Run the tests (race detector)
-        run: go test -v -race -coverprofile=coverage.out ./...
+        run: go test -v -race -coverprofile=coverage.raw.out ./...
+
+      # Excluded from the coverage: generated mocks, test helpers, main wiring.
+      - name: Filter the coverage
+        run: grep -v -E '/mocks/|/pkg/testdb/|^watch_tower/main\.go:' coverage.raw.out > coverage.out
 
       - name: Coverage summary
         run: |

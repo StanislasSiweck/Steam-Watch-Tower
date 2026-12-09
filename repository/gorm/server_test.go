@@ -123,23 +123,29 @@ func TestServerRepository_Delete(t *testing.T) {
 }
 
 func TestServerRepository_CountByGuild(t *testing.T) {
-	repo := NewServerRepository(testdb.NewTx(t))
+	t.Run("empty guild", func(t *testing.T) {
+		repo := NewServerRepository(testdb.NewTx(t))
 
-	n, err := repo.CountByGuild(t.Context(), "g1")
-	require.NoError(t, err)
-	assert.Zero(t, n)
+		n, err := repo.CountByGuild(t.Context(), "g1")
 
-	seedServer(t, repo, "g1", "127.0.0.1", 27015)
-	seedServer(t, repo, "g1", "127.0.0.1", 27016)
-	seedServer(t, repo, "g2", "127.0.0.1", 27015)
+		require.NoError(t, err)
+		assert.Zero(t, n)
+	})
 
-	n, err = repo.CountByGuild(t.Context(), "g1")
-	require.NoError(t, err)
-	assert.Equal(t, 2, n)
+	t.Run("counts only the guild", func(t *testing.T) {
+		repo := NewServerRepository(testdb.NewTx(t))
+		seedServer(t, repo, "g1", "127.0.0.1", 27015)
+		seedServer(t, repo, "g1", "127.0.0.1", 27016)
+		seedServer(t, repo, "g2", "127.0.0.1", 27015)
 
-	n, err = repo.CountByGuild(t.Context(), "g2")
-	require.NoError(t, err)
-	assert.Equal(t, 1, n)
+		n, err := repo.CountByGuild(t.Context(), "g1")
+		require.NoError(t, err)
+		assert.Equal(t, 2, n)
+
+		n, err = repo.CountByGuild(t.Context(), "g2")
+		require.NoError(t, err)
+		assert.Equal(t, 1, n)
+	})
 }
 
 func TestServerRepository_ListPage(t *testing.T) {

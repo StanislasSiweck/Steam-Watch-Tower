@@ -7,6 +7,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/bwmarrin/discordgo"
 
@@ -16,19 +17,15 @@ import (
 	"watch_tower/pkg/vars"
 )
 
-// pageTarget describes the page to display:
-//   - relative: number of pages to move from the page stored in the DB (-1 = ◀, 1 = ▶);
-//   - absolute: page number, starting at 1 ("Go to page" modal).
-type pageTarget struct {
-	relative bool
-	pages    int
-}
-
-func (t pageTarget) offset(current, limit int) int {
-	if t.relative {
-		return current + t.pages*limit
+func (b *Bot) handlePageButton(ctx context.Context, i *discordgo.InteractionCreate) {
+	switch i.MessageComponentData().CustomID {
+	case vars.PrevButtonID:
+		b.changePage(ctx, i, pageTarget{relative: true, pages: -1})
+	case vars.NextButtonID:
+		b.changePage(ctx, i, pageTarget{relative: true, pages: 1})
+	case vars.PageJumpButtonID:
+		b.openPageJumpModal(ctx, i)
 	}
-	return (t.pages - 1) * limit
 }
 
 func (b *Bot) updateStatusMessage(ctx context.Context, guildID string) {
@@ -66,29 +63,38 @@ func (b *Bot) updateStatusMessage(ctx context.Context, guildID string) {
 			log.Printf("bot: republish status (guild %s): %v", guildID, err)
 			return
 		}
-		_ = b.session.ChannelMessageDelete(msg.ChannelID, msg.MessageID, discordgo.WithContext(ctx))
+		_ = b.discord.ChannelMessageDelete(msg.ChannelID, msg.MessageID, discordgo.WithContext(ctx))
 	default:
 		log.Printf("bot: edit status (guild %s): %v", guildID, err)
 	}
 }
 
-// editStatusMessage replaces the content of the status message. Always goes through MessageEdit.
-func (b *Bot) editStatusMessage(ctx context.Context, msg *model.StatusMessage, components []discordgo.MessageComponent) error {
-	edit := discordgo.NewMessageEdit(msg.ChannelID, msg.MessageID)
-	edit.Components = &components
-	edit.Flags = discordgo.MessageFlagsIsComponentsV2
+// handlePageJumpModal displays the page entered in the "Go to page" modal.
+func (b *Bot) handlePageJumpModal(ctx context.Context, i *discordgo.InteractionCreate) {
+	data := i.ModalSubmitData()
+	if data.CustomID != vars.PageJumpModalID {
+		return
+	}
 
-	_, err := b.session.ChannelMessageEditComplex(edit, discordgo.WithContext(ctx))
-	return err
+	page, err := strconv.Atoi(strings.TrimSpace(modalValue(data, vars.PageJumpInputID)))
+	if err != nil || page < 1 {
+		err := b.discord.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseChannelMessageWithSource,
+			Data: &discordgo.InteractionResponseData{
+				Embeds: []*discordgo.MessageEmbed{reply.Failure("Invalid page number: enter a number starting from 1.")},
+				Flags:  discordgo.MessageFlagsEphemeral,
+			},
+		})
+		if err != nil {
+			log.Printf("bot: reply to page modal (guild %s): %v", i.GuildID, err)
+		}
+		return
+	}
+
+	b.changePage(ctx, i, pageTarget{pages: page})
 }
 
-// isLegacyEmbedMessage reports whether the status message still exists without the Components V2 flag.
-func (b *Bot) isLegacyEmbedMessage(ctx context.Context, msg *model.StatusMessage) bool {
-	m, err := b.session.ChannelMessage(msg.ChannelID, msg.MessageID, discordgo.WithContext(ctx))
-	return err == nil && m.Flags&discordgo.MessageFlagsIsComponentsV2 == 0
-}
-
-func (b *Bot) setStatusChannel(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate, channelID string) *discordgo.MessageEmbed {
+func (b *Bot) setStatusChannel(ctx context.Context, i *discordgo.InteractionCreate, channelID string) *discordgo.MessageEmbed {
 	lock := b.guildLock(i.GuildID)
 	lock.Lock()
 	defer lock.Unlock()
@@ -111,9 +117,25 @@ func (b *Bot) setStatusChannel(ctx context.Context, s *discordgo.Session, i *dis
 	}
 
 	if previous != nil && previous.MessageID != msg.MessageID {
-		_ = s.ChannelMessageDelete(previous.ChannelID, previous.MessageID, discordgo.WithContext(ctx))
+		_ = b.discord.ChannelMessageDelete(previous.ChannelID, previous.MessageID, discordgo.WithContext(ctx))
 	}
 	return reply.Success("The server status is now displayed in <#%s>.", channelID)
+}
+
+// editStatusMessage replaces the content of the status message. Always goes through MessageEdit.
+func (b *Bot) editStatusMessage(ctx context.Context, msg *model.StatusMessage, components []discordgo.MessageComponent) error {
+	edit := discordgo.NewMessageEdit(msg.ChannelID, msg.MessageID)
+	edit.Components = &components
+	edit.Flags = discordgo.MessageFlagsIsComponentsV2
+
+	_, err := b.discord.ChannelMessageEditComplex(edit, discordgo.WithContext(ctx))
+	return err
+}
+
+// isLegacyEmbedMessage reports whether the status message still exists without the Components V2 flag.
+func (b *Bot) isLegacyEmbedMessage(ctx context.Context, msg *model.StatusMessage) bool {
+	m, err := b.discord.ChannelMessage(msg.ChannelID, msg.MessageID, discordgo.WithContext(ctx))
+	return err == nil && m.Flags&discordgo.MessageFlagsIsComponentsV2 == 0
 }
 
 func (b *Bot) publishStatusMessage(ctx context.Context, guildID, channelID string, offset int) (*model.StatusMessage, error) {
@@ -122,7 +144,7 @@ func (b *Bot) publishStatusMessage(ctx context.Context, guildID, channelID strin
 		return nil, fmt.Errorf("render status: %w", err)
 	}
 
-	sent, err := b.session.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{
+	sent, err := b.discord.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{
 		Components: components,
 		Flags:      discordgo.MessageFlagsIsComponentsV2,
 	}, discordgo.WithContext(ctx))
@@ -137,25 +159,14 @@ func (b *Bot) publishStatusMessage(ctx context.Context, guildID, channelID strin
 	return msg, nil
 }
 
-func (b *Bot) handlePageButton(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
-	switch i.MessageComponentData().CustomID {
-	case vars.PrevButtonID:
-		b.changePage(ctx, s, i, pageTarget{relative: true, pages: -1})
-	case vars.NextButtonID:
-		b.changePage(ctx, s, i, pageTarget{relative: true, pages: 1})
-	case vars.PageJumpButtonID:
-		b.openPageJumpModal(ctx, s, i)
-	}
-}
-
 // openPageJumpModal opens the "Go to page" modal ("2/4" button).
-func (b *Bot) openPageJumpModal(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
+func (b *Bot) openPageJumpModal(ctx context.Context, i *discordgo.InteractionCreate) {
 	label := "Page number"
 	if total, err := b.repos.Server.CountByGuild(ctx, i.GuildID); err == nil {
 		label = fmt.Sprintf("Page number (1 to %d)", max(1, (total+b.cfg.PageLimit-1)/b.cfg.PageLimit))
 	}
 
-	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+	err := b.discord.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseModal,
 		Data: &discordgo.InteractionResponseData{
 			CustomID: vars.PageJumpModalID,
@@ -177,31 +188,6 @@ func (b *Bot) openPageJumpModal(ctx context.Context, s *discordgo.Session, i *di
 	}
 }
 
-// handlePageJumpModal displays the page entered in the "Go to page" modal.
-func (b *Bot) handlePageJumpModal(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
-	data := i.ModalSubmitData()
-	if data.CustomID != vars.PageJumpModalID {
-		return
-	}
-
-	page, err := strconv.Atoi(strings.TrimSpace(modalValue(data, vars.PageJumpInputID)))
-	if err != nil || page < 1 {
-		err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
-			Type: discordgo.InteractionResponseChannelMessageWithSource,
-			Data: &discordgo.InteractionResponseData{
-				Embeds: []*discordgo.MessageEmbed{reply.Failure("Invalid page number: enter a number starting from 1.")},
-				Flags:  discordgo.MessageFlagsEphemeral,
-			},
-		})
-		if err != nil {
-			log.Printf("bot: reply to page modal (guild %s): %v", i.GuildID, err)
-		}
-		return
-	}
-
-	b.changePage(ctx, s, i, pageTarget{pages: page})
-}
-
 // modalValue returns the value of the customID field of a submitted modal.
 func modalValue(data discordgo.ModalSubmitInteractionData, customID string) string {
 	for _, c := range data.Components {
@@ -219,8 +205,8 @@ func modalValue(data discordgo.ModalSubmitInteractionData, customID string) stri
 }
 
 // changePage displays the target page of the status message.
-func (b *Bot) changePage(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate, target pageTarget) {
-	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+func (b *Bot) changePage(ctx context.Context, i *discordgo.InteractionCreate, target pageTarget) {
+	err := b.discord.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseDeferredMessageUpdate,
 	})
 	if err != nil {
@@ -263,4 +249,25 @@ func (b *Bot) renderGuild(ctx context.Context, guildID string, offset int) ([]di
 		return nil, 0, err
 	}
 	return p.RenderStatus(b.cfg.ConnectURL), p.Offset, nil
+}
+
+// guildLock returns the mutex of a guild.
+func (b *Bot) guildLock(guildID string) *sync.Mutex {
+	lock, _ := b.guildLocks.LoadOrStore(guildID, &sync.Mutex{})
+	return lock.(*sync.Mutex)
+}
+
+// pageTarget describes the page to display:
+//   - relative: number of pages to move from the page stored in the DB (-1 = ◀, 1 = ▶);
+//   - absolute: page number, starting at 1 ("Go to page" modal).
+type pageTarget struct {
+	relative bool
+	pages    int
+}
+
+func (t pageTarget) offset(current, limit int) int {
+	if t.relative {
+		return current + t.pages*limit
+	}
+	return (t.pages - 1) * limit
 }

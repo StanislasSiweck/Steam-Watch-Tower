@@ -13,6 +13,8 @@ import (
 	"watch_tower/pkg/vars"
 )
 
+//go:generate go tool mockgen -source=server_info.go -destination=../mocks/server_info.go -package=mocks
+
 type ServerInfoRepository interface {
 	GetInfo(host string, port uint16) (*model.ServerInfo, error)
 	GetPlayers(host string, port uint16) ([]model.Player, error)

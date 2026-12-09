@@ -38,7 +38,7 @@ func TestServerInfoRepository_GetInfo(t *testing.T) {
 		assert.True(t, info.VAC)
 		assert.Equal(t, "2023.06.28", info.Version)
 		assert.Nil(t, info.Tags)
-		assert.Positive(t, info.Latency)
+		assert.GreaterOrEqual(t, info.Latency, time.Duration(0)) // a local reply can be under the clock resolution
 		assert.False(t, info.QueriedAt.IsZero())
 	})
 

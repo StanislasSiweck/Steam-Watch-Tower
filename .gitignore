@@ -1,3 +1,5 @@
 .env
 *.exe
 .idea
+*/mocks
+coverage*.out

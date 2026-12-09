@@ -11,6 +11,7 @@ import (
 	"watch_tower/bot"
 	"watch_tower/config"
 	"watch_tower/database"
+	"watch_tower/monitor"
 	"watch_tower/pkg/vars"
 	"watch_tower/repository"
 
@@ -37,13 +38,11 @@ func main() {
 	if err := database.Migrate(db); err != nil {
 		log.Fatal(fmt.Errorf("migrate database: %w", err))
 	}
-
+	session := bot.NewSession(cfg.DiscordToken)
 	repos := repository.New(db, cfg.QueryTimeout)
+	moni := monitor.New(repos.Server, repos.ServerInfo, cfg.QueryTimeout)
 
-	discord, err := bot.New(cfg, repos)
-	if err != nil {
-		log.Fatal(fmt.Errorf("new bot: %w", err))
-	}
+	discord := bot.New(cfg, repos, moni, session)
 	if err := discord.Open(); err != nil {
 		log.Fatal(fmt.Errorf("open discord: %w", err))
 	}

@@ -10,6 +10,8 @@ import (
 	"watch_tower/pkg/model"
 )
 
+//go:generate go tool mockgen -source=status_message.go -destination=../mocks/status_message.go -package=mocks
+
 type StatusMessageRepository interface {
 	Get(ctx context.Context, guildID string) (*model.StatusMessage, error)
 	Upsert(ctx context.Context, msg *model.StatusMessage) error

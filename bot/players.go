@@ -20,7 +20,7 @@ import (
 
 // handlePlayersSelect replies ephemerally (visible only to the user) with the player list
 // of the server picked in the "View players" menu. The A2S_PLAYER query is only made at that point.
-func (b *Bot) handlePlayersSelect(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
+func (b *Bot) handlePlayersSelect(ctx context.Context, i *discordgo.InteractionCreate) {
 	values := i.MessageComponentData().Values
 	if len(values) == 0 {
 		return
@@ -30,7 +30,7 @@ func (b *Bot) handlePlayersSelect(ctx context.Context, s *discordgo.Session, i *
 		return
 	}
 
-	err = s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+	err = b.discord.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral},
 	})
@@ -41,7 +41,7 @@ func (b *Bot) handlePlayersSelect(ctx context.Context, s *discordgo.Session, i *
 
 	embed := b.playersList(ctx, i.GuildID, uint(id))
 	edit := &discordgo.WebhookEdit{Embeds: &[]*discordgo.MessageEmbed{embed}}
-	if _, err := s.InteractionResponseEdit(i.Interaction, edit); err != nil {
+	if _, err := b.discord.InteractionResponseEdit(i.Interaction, edit); err != nil {
 		log.Printf("bot: reply to players menu (guild %s): %v", i.GuildID, err)
 	}
 }

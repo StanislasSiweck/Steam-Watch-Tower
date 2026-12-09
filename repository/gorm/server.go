@@ -11,6 +11,8 @@ import (
 
 var ErrServerExists = errors.New("server already exists")
 
+//go:generate go tool mockgen -source=server.go -destination=../mocks/server.go -package=mocks
+
 type ServerRepository interface {
 	Create(ctx context.Context, server *model.Server) error
 	Get(ctx context.Context, guildID string, id uint) (*model.Server, error)

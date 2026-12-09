@@ -12,22 +12,27 @@ import (
 	"watch_tower/repository/steam"
 )
 
-type Monitor struct {
+//go:generate go tool mockgen -source=monitor.go -destination=mocks/monitor.go -package=mocks
+
+type Monitor interface {
+	GuildPage(ctx context.Context, guildID string, offset, limit int) (*Page, error)
+}
+
+type monitor struct {
 	servers    gormrepo.ServerRepository
 	serverInfo steam.ServerInfoRepository
 	timeout    time.Duration
 }
 
-func New(servers gormrepo.ServerRepository, serverInfo steam.ServerInfoRepository, timeout time.Duration) *Monitor {
-	return &Monitor{
+func New(servers gormrepo.ServerRepository, serverInfo steam.ServerInfoRepository, timeout time.Duration) Monitor {
+	return &monitor{
 		servers:    servers,
 		serverInfo: serverInfo,
 		timeout:    timeout,
 	}
 }
 
-// GuildPage reads from the DB only the limit servers starting at offset and queries only those.
-func (m *Monitor) GuildPage(ctx context.Context, guildID string, offset, limit int) (*Page, error) {
+func (m *monitor) GuildPage(ctx context.Context, guildID string, offset, limit int) (*Page, error) {
 	total, err := m.servers.CountByGuild(ctx, guildID)
 	if err != nil {
 		return nil, fmt.Errorf("count servers: %w", err)
@@ -51,7 +56,7 @@ func (m *Monitor) GuildPage(ctx context.Context, guildID string, offset, limit i
 }
 
 // queryAll queries the servers in parallel (at most vars.MaxConcurrentQueries at a time)
-func (m *Monitor) queryAll(servers []model.Server) Entries {
+func (m *monitor) queryAll(servers []model.Server) Entries {
 	entries := make(Entries, len(servers))
 	sem := make(chan struct{}, vars.MaxConcurrentQueries)
 
@@ -68,7 +73,7 @@ func (m *Monitor) queryAll(servers []model.Server) Entries {
 	return entries
 }
 
-func (m *Monitor) query(server model.Server) Entry {
+func (m *monitor) query(server model.Server) Entry {
 	info, err := m.serverInfo.GetInfo(server.Host, server.Port)
 	if err != nil {
 		return Entry{Server: server, Info: model.ServerInfo{Online: false, QueriedAt: time.Now()}}

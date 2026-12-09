@@ -18,13 +18,13 @@ import (
 	gormrepo "watch_tower/repository/gorm"
 )
 
-func (b *Bot) handleServerCommand(ctx context.Context, s *discordgo.Session, i *discordgo.InteractionCreate) {
+func (b *Bot) handleServerCommand(ctx context.Context, i *discordgo.InteractionCreate) {
 	data := i.ApplicationCommandData()
 	if data.Name != "server" || len(data.Options) == 0 {
 		return
 	}
 
-	err := s.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
+	err := b.discord.InteractionRespond(i.Interaction, &discordgo.InteractionResponse{
 		Type: discordgo.InteractionResponseDeferredChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{Flags: discordgo.MessageFlagsEphemeral},
 	})
@@ -46,13 +46,13 @@ func (b *Bot) handleServerCommand(ctx context.Context, s *discordgo.Session, i *
 	case "remove":
 		embed = b.removeServer(ctx, i, options)
 	case "channel":
-		embed = b.setStatusChannel(ctx, s, i, options["channel"].ChannelValue(nil).ID)
+		embed = b.setStatusChannel(ctx, i, options["channel"].ChannelValue(nil).ID)
 	default:
 		embed = reply.Failure("Unknown subcommand.")
 	}
 
 	edit := &discordgo.WebhookEdit{Embeds: &[]*discordgo.MessageEmbed{embed}}
-	if _, err := s.InteractionResponseEdit(i.Interaction, edit); err != nil {
+	if _, err := b.discord.InteractionResponseEdit(i.Interaction, edit); err != nil {
 		log.Printf("bot: reply to /server %s: %v", sub.Name, err)
 	}
 }

@@ -14,49 +14,62 @@ import (
 	"watch_tower/repository"
 )
 
+//go:generate go tool mockgen -source=bot.go -destination=mocks/discord.go -package=mocks
+
+// Discord is the part of *discordgo.Session used by the bot.
+type Discord interface {
+	AddHandler(handler any) func()
+	Application(appID string) (*discordgo.Application, error)
+	InteractionRespond(interaction *discordgo.Interaction, resp *discordgo.InteractionResponse, options ...discordgo.RequestOption) error
+	InteractionResponseEdit(interaction *discordgo.Interaction, newresp *discordgo.WebhookEdit, options ...discordgo.RequestOption) (*discordgo.Message, error)
+	ChannelMessage(channelID, messageID string, options ...discordgo.RequestOption) (*discordgo.Message, error)
+	ChannelMessageSendComplex(channelID string, data *discordgo.MessageSend, options ...discordgo.RequestOption) (*discordgo.Message, error)
+	ChannelMessageEditComplex(m *discordgo.MessageEdit, options ...discordgo.RequestOption) (*discordgo.Message, error)
+	ChannelMessageDelete(channelID, messageID string, options ...discordgo.RequestOption) error
+	ApplicationCommandBulkOverwrite(appID string, guildID string, commands []*discordgo.ApplicationCommand, options ...discordgo.RequestOption) (createdCommands []*discordgo.ApplicationCommand, err error)
+	Open() error
+	Close() error
+}
+
 type Bot struct {
-	session *discordgo.Session
+	discord Discord
 	cfg     *config.Config
 	repos   *repository.Repositories
-	monitor *monitor.Monitor
+	monitor monitor.Monitor
 
 	guildLocks sync.Map // guildID -> *sync.Mutex: serializes edits of the status message
 }
 
-// New prepares the Discord session (without connecting) and builds the monitor.
-func New(cfg *config.Config, repos *repository.Repositories) (*Bot, error) {
-	session, err := discordgo.New("Bot " + cfg.DiscordToken)
-	if err != nil {
-		return nil, err
-	}
-	// Slash commands and buttons only need the Guilds intent.
-	session.Identify.Intents = discordgo.IntentsGuilds
-
+// New builds the bot on a Discord session (not connected yet) and registers its event handlers.
+func New(cfg *config.Config, repos *repository.Repositories, moni monitor.Monitor, discord Discord) *Bot {
 	b := &Bot{
-		session: session,
+		discord: discord,
 		cfg:     cfg,
 		repos:   repos,
-		monitor: monitor.New(repos.Server, repos.ServerInfo, cfg.QueryTimeout),
+		monitor: moni,
 	}
-	session.AddHandler(b.onReady)
-	session.AddHandler(b.onInteraction)
-	return b, nil
+	discord.AddHandler(b.onReady)
+	discord.AddHandler(b.onInteraction)
+	return b
 }
 
 func (b *Bot) Open() error {
-	if err := b.session.Open(); err != nil {
+	if err := b.discord.Open(); err != nil {
 		return fmt.Errorf("connect: %w", err)
 	}
-	// Empty DiscordGuildID = global registration.
-	_, err := b.session.ApplicationCommandBulkOverwrite(b.session.State.User.ID, b.cfg.DiscordGuildID, vars.Commands)
+	app, err := b.discord.Application("@me")
 	if err != nil {
+		return fmt.Errorf("get application: %w", err)
+	}
+	// Empty DiscordGuildID = global registration.
+	if _, err := b.discord.ApplicationCommandBulkOverwrite(app.ID, b.cfg.DiscordGuildID, vars.Commands); err != nil {
 		return fmt.Errorf("register commands: %w", err)
 	}
 	return nil
 }
 
 func (b *Bot) Close() error {
-	return b.session.Close()
+	return b.discord.Close()
 }
 
 // Refresh updates the status message of every guild, querying only
@@ -84,7 +97,7 @@ func (b *Bot) onReady(_ *discordgo.Session, r *discordgo.Ready) {
 	log.Printf("bot: logged in as %s (%d guild(s))", r.User.String(), len(r.Guilds))
 }
 
-func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate) {
+func (b *Bot) onInteraction(_ *discordgo.Session, i *discordgo.InteractionCreate) {
 	if i.GuildID == "" {
 		return // the bot only works inside a guild
 	}
@@ -94,14 +107,14 @@ func (b *Bot) onInteraction(s *discordgo.Session, i *discordgo.InteractionCreate
 
 	switch i.Type {
 	case discordgo.InteractionApplicationCommand:
-		b.handleServerCommand(ctx, s, i)
+		b.handleServerCommand(ctx, i)
 	case discordgo.InteractionMessageComponent:
 		if i.MessageComponentData().CustomID == vars.PlayersSelectID {
-			b.handlePlayersSelect(ctx, s, i)
+			b.handlePlayersSelect(ctx, i)
 			return
 		}
-		b.handlePageButton(ctx, s, i)
+		b.handlePageButton(ctx, i)
 	case discordgo.InteractionModalSubmit:
-		b.handlePageJumpModal(ctx, s, i)
+		b.handlePageJumpModal(ctx, i)
 	}
 }

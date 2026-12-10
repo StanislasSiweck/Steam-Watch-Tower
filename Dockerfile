@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine@sha256:7092ef53ed1c692a612acc4547cd4f7779deff8936f5e12bd0da12e61fc06b95 AS build
 WORKDIR /src
 
 # Dependencies first: this layer stays cached as long as go.mod and go.sum don't change.
@@ -20,6 +20,6 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 # Final stage: the binary alone on distroless (CA certificates and tzdata included,
 # no shell, no package manager).
-FROM gcr.io/distroless/static:nonroot
+FROM gcr.io/distroless/static:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/watch_tower /watch_tower
 ENTRYPOINT ["/watch_tower"]

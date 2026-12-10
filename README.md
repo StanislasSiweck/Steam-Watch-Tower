@@ -22,6 +22,8 @@ It is the follow-up to [GWatcher](https://github.com/StanislasSiweck/GWatcher). 
 - Optional "Connect" button per server
 - [A2S](https://developer.valvesoftware.com/wiki/Server_queries) queries run in parallel
 
+![img.png](img.png)
+
 ## Usage
 
 Requirements: Go 1.26 and a MySQL / MariaDB database.

@@ -1,9 +1,9 @@
 # Steam Watch Tower
 
-[![CI](https://github.com/StanislasSiweck/Steam-Watch-Tower/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/StanislasSiweck/Steam-Watch-Tower/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower/branch/develop/graph/badge.svg)](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower)
+[![CI](https://github.com/StanislasSiweck/Steam-Watch-Tower/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/StanislasSiweck/Steam-Watch-Tower/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower/branch/main/graph/badge.svg)](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/StanislasSiweck/Steam-Watch-Tower/badge)](https://scorecard.dev/viewer/?uri=github.com/StanislasSiweck/Steam-Watch-Tower)
-[![Go version](https://img.shields.io/github/go-mod/go-version/StanislasSiweck/Steam-Watch-Tower/develop)](go.mod)
+[![Go version](https://img.shields.io/github/go-mod/go-version/StanislasSiweck/Steam-Watch-Tower/main)](go.mod)
 [![License](https://img.shields.io/github/license/StanislasSiweck/Steam-Watch-Tower)](LICENSE)
 [![GHCR](https://img.shields.io/badge/ghcr.io-steam--watch--tower-blue?logo=docker&logoColor=white)](https://github.com/StanislasSiweck/Steam-Watch-Tower/pkgs/container/steam-watch-tower)
 [![Release](https://img.shields.io/github/v/release/StanislasSiweck/Steam-Watch-Tower)](https://github.com/StanislasSiweck/Steam-Watch-Tower/releases)

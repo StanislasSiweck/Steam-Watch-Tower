@@ -1,6 +1,13 @@
 # Steam Watch Tower
 
 [![CI](https://github.com/StanislasSiweck/Steam-Watch-Tower/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/StanislasSiweck/Steam-Watch-Tower/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower/branch/develop/graph/badge.svg)](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/StanislasSiweck/Steam-Watch-Tower/badge)](https://scorecard.dev/viewer/?uri=github.com/StanislasSiweck/Steam-Watch-Tower)
+[![Go version](https://img.shields.io/github/go-mod/go-version/StanislasSiweck/Steam-Watch-Tower/develop)](go.mod)
+[![License](https://img.shields.io/github/license/StanislasSiweck/Steam-Watch-Tower)](LICENSE)
+[![GHCR](https://img.shields.io/badge/ghcr.io-steam--watch--tower-blue?logo=docker&logoColor=white)](https://github.com/StanislasSiweck/Steam-Watch-Tower/pkgs/container/steam-watch-tower)
+[![Release](https://img.shields.io/github/v/release/StanislasSiweck/Steam-Watch-Tower)](https://github.com/StanislasSiweck/Steam-Watch-Tower/releases)
+
 
 Discord bot that monitors Source game servers (mainly Garry's Mod) without launching the game: online status, name, map, gamemode, player count, ping, etc.
 
@@ -65,3 +72,9 @@ GitHub Actions (`.github/workflows/ci.yml`) on pushes to `develop` / `main`, on 
 - **Docker image**: built and scanned with Trivy before any push, then built for `linux/amd64` + `linux/arm64` with SBOM and provenance; pushed to GHCR for `develop` (`:develop`) and for tags (`:X.Y.Z`, `:X.Y`, `:X`, `:latest`)
 
 Dependabot (`.github/dependabot.yml`) keeps Go modules, base images and actions up to date.
+
+Outside the CI, `.github/workflows/scorecard.yml` runs [OpenSSF Scorecard](https://scorecard.dev) on `develop` and every week, and publishes the score shown in the badge. The test coverage is uploaded to [Codecov](https://codecov.io/gh/StanislasSiweck/Steam-Watch-Tower).
+
+## License
+
+[MIT](LICENSE)

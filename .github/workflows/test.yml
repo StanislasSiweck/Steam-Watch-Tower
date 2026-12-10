@@ -56,7 +56,6 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # Feeds the coverage badge and the PR comments. A Codecov outage does not fail the CI.
       - name: Upload the coverage to Codecov
         uses: codecov/codecov-action@v5
         with:

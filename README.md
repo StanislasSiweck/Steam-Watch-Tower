@@ -6,12 +6,8 @@
 [![Go version](https://img.shields.io/github/go-mod/go-version/StanislasSiweck/Steam-Watch-Tower/develop)](go.mod)
 [![License](https://img.shields.io/github/license/StanislasSiweck/Steam-Watch-Tower)](LICENSE)
 [![GHCR](https://img.shields.io/badge/ghcr.io-steam--watch--tower-blue?logo=docker&logoColor=white)](https://github.com/StanislasSiweck/Steam-Watch-Tower/pkgs/container/steam-watch-tower)
-<!-- After the first vX.Y.Z tag:
 [![Release](https://img.shields.io/github/v/release/StanislasSiweck/Steam-Watch-Tower)](https://github.com/StanislasSiweck/Steam-Watch-Tower/releases)
--->
-<!-- Replace CLIENT_ID with the bot's application ID (Discord Developer Portal):
-[![Add to Discord](https://img.shields.io/badge/Add%20to-Discord-5865F2?logo=discord&logoColor=white)](https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands)
--->
+
 
 Discord bot that monitors Source game servers (mainly Garry's Mod) without launching the game: online status, name, map, gamemode, player count, ping, etc.
 

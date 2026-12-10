@@ -1,13 +1,10 @@
 name: Scorecard
 
-# Standalone workflow (not called from ci.yml): when results are published,
-# the Scorecard API only accepts them from a workflow that follows its rules
-# (read-only top-level permissions, no services/containers, approved actions only).
 on:
   push:
     branches: [develop]
   schedule:
-    - cron: "17 4 * * 1" # every Monday: the score also changes without commits
+    - cron: "0 4 * * 1"
   branch_protection_rule:
   workflow_dispatch:
 
